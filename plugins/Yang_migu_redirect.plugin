@@ -1,10 +1,10 @@
 #!name = Yang移动咪咕-重定向
-#!desc = v0.1.2 · 修复 Yang 移动咪咕跳转到 heidong.cdn.cmvideo.cn 后的 403。
+#!desc = v0.1.3 · 修复双斜杠调度地址未命中导致的咪咕 403。
 #!author = 落痕
 #!homepage = https://github.com/CodeApe-Xiaoyin/loon-plugins
 #!icon = https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/icons/migu.jpg
 #!loon_version = 3.5.1(998)
-#!date = 2026-11-28
+#!date = 2026-12-06
 #!tag = 咪咕,直播,播放修复
 
 [Host]
@@ -13,4 +13,4 @@
 cache.ott.fifalive.itv.cmvideo.cn = base-v4v6-cm-miguvideo.e.cdn.chinamobile.com
 
 [Script]
-http-response ^http:\/\/gslbserv\.itv\.cmvideo\.cn\/index\.m3u8(?:\?|$) script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/Yang_migu_redirect.js?v=0.1.2,tag=Yang移动咪咕 302 重定向
+http-response ^http:\/\/gslbserv\.itv\.cmvideo\.cn\/+index\.m3u8(?:\?|$) script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/Yang_migu_redirect.js?v=0.1.3,tag=Yang移动咪咕 302 重定向
