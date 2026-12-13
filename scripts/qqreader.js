@@ -158,7 +158,8 @@ function createEnv(name) {
       }
 
       if (isLoon || isSurge) {
-        reqOpts.timeout = Math.max(5, Math.round(timeoutMs / 1000));
+        // Loon $httpClient 的 timeout 单位为毫秒，Surge 为秒
+        reqOpts.timeout = isLoon ? timeoutMs : Math.max(5, Math.round(timeoutMs / 1000));
         return new Promise((resolve, reject) => {
           const fn = method === "POST" ? $httpClient.post : $httpClient.get;
           fn(reqOpts, (err, resp, data) => {

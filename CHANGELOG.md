@@ -1,5 +1,21 @@
 # 插件更新记录
 
+## 2026-12-13 · QQ阅读自动任务 · v0.1.2
+
+### 针对的问题
+
+v0.1.1 实机日志暴露两处 Loon 兼容问题：1) `[Argument]` 键值等号两侧带空格导致 `{QQREADER_*}` 占位符未被 Loon 替换；2) Loon `$httpClient` 的 `timeout` 单位为毫秒，传入 `15` 导致请求在 15ms 后即报 `LNHTTPClientDomain Code=1 "Request timeout."`。
+
+### 本次改动
+
+- 修正 `scripts/qqreader.js` 中 Loon `$httpClient` 超时单位为毫秒（`15000`），保留 Surge 秒级换算。
+- 移除 `plugins/qqreader.plugin` `[Argument]` 等号两侧空格，并将 `[Script]` 参数传递格式改为与起点插件一致的 `argument=[{...}]`。
+- 插件版本与脚本缓存参数更新为 `v0.1.2`。
+
+### 验证结果
+
+Node.js 本地模拟服务端到端测试通过；Loon 实机复测待完成。
+
 ## 2026-12-13 · QQ阅读自动任务 · v0.1.1
 
 ### 针对的问题
