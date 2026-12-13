@@ -1,32 +1,32 @@
 #!name=QQ阅读自动任务
-#!desc=v0.1.2 · 多账号自动执行每日签到、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。首次使用请开启抓取重写后进入 App「福利/任务中心」自动获取 Cookie。
+#!desc=v0.1.3 · 多账号自动执行每日签到、签到视频加赠、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。已针对静心丹每10分钟限3次限频优化分时段默认配置。
 #!author=落痕
 #!homepage=https://github.com/CodeApe-Xiaoyin/loon-plugins
 #!icon=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/icons/qqreader.jpg
 #!loon_version=3.5.1(998)
 #!date=2026-12-13
 #!tag=QQ阅读,签到,自动化
-#!arguments-desc=- 是否开启抓取重写: 开启后打开 QQ 阅读「福利/任务中心」自动保存 Cookie，获取成功后可关闭。\n\n- CRONEXP: 默认每天 8 点 15 分执行，建议自行调整。\n\n- TIMEOUT: 脚本超时时间（秒），多视频任务耗时较长，默认 360 秒。\n\n- 单视频模拟等待秒数: 单个视频开始与领奖上报之间的间隔，建议 15~30 秒，过短易触发风控。\n\n- 滑块验证说明: 若视频任务触发 -9001 腾讯滑块风控，脚本会立即安全中止对应任务并推送通知，请在 App 内手动验证一次。
+#!arguments-desc=- 是否开启抓取重写: 开启后打开 QQ 阅读「福利/任务中心」自动保存 Cookie，获取成功后可关闭。\n\n- CRONEXP: 默认每天 8/9/10/11 点 15 分分 4 次执行，规避静心丹连续炼化 3 次触发的 10 分钟限频并降低视频风控。\n\n- TIMEOUT: 脚本超时时间（秒），默认 360 秒。\n\n- 单视频模拟等待秒数: 单个视频开始与领奖上报之间的间隔，默认 30 秒，过短易触发 -9001 风控。\n\n- 滑块验证说明: 若视频任务触发 -9001 腾讯滑块风控，脚本会立即安全中止对应任务并推送通知，请在 App 内手动验证一次。
 
 [Argument]
 CAPTURE_ENABLE=switch,"true","false",tag=是否开启抓取重写,desc=开启后打开 QQ 阅读「福利中心」自动保存 Cookie
-CRONEXP=input,"15 8 * * *",tag=定时表达式 (CRONEXP),desc=默认每天 8:15 执行，建议自定义
+CRONEXP=input,"15 8,9,10,11 * * *",tag=定时表达式 (CRONEXP),desc=默认分4个时段执行，规避静心丹10分钟限频并分批完成每日上限
 TIMEOUT=input,360,tag=脚本超时时间 (秒),desc=多视频任务耗时较长，建议 300~600 秒
 QQREADER_DEBUG=switch,"false","true",tag=是否开启调试模式,desc=输出详细接口请求与响应日志
 QQREADER_SIGN_ENABLE=switch,"true","false",tag=每日签到,desc=自动执行任务中心每日签到
-QQREADER_SIGN_AD_ENABLE=switch,"false","true",tag=签到弹窗视频加赠,desc=签到弹窗额外看视频领赠币
+QQREADER_SIGN_AD_ENABLE=switch,"true","false",tag=签到弹窗视频加赠,desc=签到弹窗额外看视频领赠币（实机已验证 +5 赠币）
 QQREADER_THREE_VIDEO_ENABLE=switch,"true","false",tag=限时看3视频领赠币,desc=自动执行看3次广告得5赠币任务
 QQREADER_MULTI_VIDEO_ENABLE=switch,"true","false",tag=看小视频领好礼,desc=自动执行看小视频领好礼任务（每日最多12次）
-QQREADER_MULTI_VIDEO_MAX=input,12,tag=小视频单次最多次数,desc=单次定时运行最多领取几个小视频礼物 (1~12)
-QQREADER_ALCHEMY_ENABLE=switch,"true","false",tag=静心丹炼丹免广告,desc=自动观看视频炼制静心丹（每日最多10枚）
-QQREADER_ALCHEMY_MAX=input,10,tag=静心丹单次最多炼丹数,desc=单次定时运行最多炼制几枚静心丹 (1~10)
+QQREADER_MULTI_VIDEO_MAX=input,3,tag=小视频单次最多次数,desc=单次运行最多领取几个小视频礼物 (1~12)，分批执行降低风控
+QQREADER_ALCHEMY_ENABLE=switch,"true","false",tag=静心丹炼丹免广告,desc=自动观看视频炼制静心丹（每日最多10枚，连续3次后冷却10分钟）
+QQREADER_ALCHEMY_MAX=input,3,tag=静心丹单次最多炼丹数,desc=服务端连续3次后会提示10分钟后再炼化，建议保持3
 QQREADER_ALCHEMY_EXCHANGE_LEVEL=select,"0","1","2","3",tag=静心丹自动兑换档位,desc=0=不自动兑换，1=2丹换1天，2=5丹换3天，3=10丹换7天
-QQREADER_VIDEO_WAIT_SEC=input,18,tag=单视频模拟等待秒数,desc=视频开始与领奖间隔秒数，建议 15~30 秒
+QQREADER_VIDEO_WAIT_SEC=input,30,tag=单视频模拟等待秒数,desc=视频开始与领奖间隔秒数，建议 30~35 秒以降低风控
 
 [Script]
-http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.2, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument=[{QQREADER_DEBUG}]
+http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.3, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument=[{QQREADER_DEBUG}]
 
-cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.2, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument=[{QQREADER_DEBUG},{QQREADER_SIGN_ENABLE},{QQREADER_SIGN_AD_ENABLE},{QQREADER_THREE_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_MAX},{QQREADER_ALCHEMY_ENABLE},{QQREADER_ALCHEMY_MAX},{QQREADER_ALCHEMY_EXCHANGE_LEVEL},{QQREADER_VIDEO_WAIT_SEC}]
+cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.3, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument=[{QQREADER_DEBUG},{QQREADER_SIGN_ENABLE},{QQREADER_SIGN_AD_ENABLE},{QQREADER_THREE_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_MAX},{QQREADER_ALCHEMY_ENABLE},{QQREADER_ALCHEMY_MAX},{QQREADER_ALCHEMY_EXCHANGE_LEVEL},{QQREADER_VIDEO_WAIT_SEC}]
 
 [MitM]
 hostname = eventv3.reader.qq.com

@@ -29,14 +29,14 @@ const ALCHEMY_TIERS = {
 const DEFAULT_CONFIG = {
   debug: false,
   signEnable: true,
-  signAdEnable: false,
+  signAdEnable: true,
   threeVideoEnable: true,
   multiVideoEnable: true,
-  multiVideoMax: 12,
+  multiVideoMax: 3,
   alchemyEnable: true,
-  alchemyMax: 10,
+  alchemyMax: 3,
   alchemyExchangeLevel: 0, // 0=不兑换, 1=2丹换1天, 2=5丹换3天, 3=10丹换7天
-  videoWaitSec: 18,
+  videoWaitSec: 30,
   // 允许在本地测试时覆盖 API 基地址
   eventv3Base: "https://eventv3.reader.qq.com",
   ih5Base: "https://ih5.reader.qq.com",
