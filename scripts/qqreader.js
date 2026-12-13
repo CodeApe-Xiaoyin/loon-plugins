@@ -79,6 +79,19 @@ function createEnv(name) {
     }
   }
 
+  function formatArgs(args) {
+    return args
+      .map((a) => {
+        if (typeof a === "string") return a;
+        try {
+          return JSON.stringify(a);
+        } catch (_) {
+          return String(a);
+        }
+      })
+      .join(" ");
+  }
+
   return {
     name,
     isLoon,
@@ -88,12 +101,13 @@ function createEnv(name) {
     debugEnabled: false,
 
     log(...args) {
-      console.log(`[${this.name}]`, ...args);
+      // Loon / Surge 的 console.log 仅支持单参数，必须拼接为单个字符串
+      console.log(`[${this.name}] ${formatArgs(args)}`);
     },
 
     debug(...args) {
       if (this.debugEnabled) {
-        console.log(`[${this.name}][DEBUG]`, ...args);
+        console.log(`[${this.name}][DEBUG] ${formatArgs(args)}`);
       }
     },
 
@@ -134,16 +148,17 @@ function createEnv(name) {
 
     httpRequest(options) {
       const method = (options.method || "GET").toUpperCase();
+      const timeoutMs = options.timeout || 15000;
       const reqOpts = {
         url: options.url,
         headers: options.headers || {},
-        timeout: options.timeout || 15000,
       };
       if (method !== "GET" && method !== "HEAD") {
         reqOpts.body = options.body !== undefined ? options.body : "";
       }
 
       if (isLoon || isSurge) {
+        reqOpts.timeout = Math.max(5, Math.round(timeoutMs / 1000));
         return new Promise((resolve, reject) => {
           const fn = method === "POST" ? $httpClient.post : $httpClient.get;
           fn(reqOpts, (err, resp, data) => {
@@ -170,7 +185,7 @@ function createEnv(name) {
           method,
           headers: reqOpts.headers,
           body: method === "GET" || method === "HEAD" ? undefined : reqOpts.body,
-          signal: AbortSignal.timeout(reqOpts.timeout),
+          signal: AbortSignal.timeout(timeoutMs),
         }).then(async (resp) => ({
           status: resp.status,
           headers: Object.fromEntries(resp.headers.entries()),
@@ -219,7 +234,14 @@ function parseArguments(rawArg) {
   if (rawArg && typeof rawArg === "object") {
     Object.assign(map, rawArg);
   } else if (typeof rawArg === "string" && rawArg.trim()) {
-    const trimmed = rawArg.trim();
+    let trimmed = rawArg.trim();
+    // 兼容 Loon 保留 argument="..." 外层引号的情况
+    if (
+      (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))
+    ) {
+      trimmed = trimmed.slice(1, -1).trim();
+    }
     if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
       // 兼容 Loon 位置参数格式: argument=[{DEBUG},{SIGN},...]
       const items = trimmed
@@ -283,16 +305,21 @@ function parseArguments(rawArg) {
     });
   }
 
-  cfg.debug = toBool(map.debug, cfg.debug);
-  cfg.signEnable = toBool(map.signEnable ?? map.sign, cfg.signEnable);
-  cfg.signAdEnable = toBool(map.signAdEnable ?? map.signAd, cfg.signAdEnable);
-  cfg.threeVideoEnable = toBool(map.threeVideoEnable ?? map.threeVideo, cfg.threeVideoEnable);
-  cfg.multiVideoEnable = toBool(map.multiVideoEnable ?? map.multiVideo, cfg.multiVideoEnable);
-  cfg.multiVideoMax = toInt(map.multiVideoMax, cfg.multiVideoMax, 1, 12);
-  cfg.alchemyEnable = toBool(map.alchemyEnable ?? map.alchemy, cfg.alchemyEnable);
-  cfg.alchemyMax = toInt(map.alchemyMax, cfg.alchemyMax, 1, 10);
-  cfg.alchemyExchangeLevel = toInt(map.alchemyExchangeLevel ?? map.exchangeLevel, cfg.alchemyExchangeLevel, 0, 3);
-  cfg.videoWaitSec = toInt(map.videoWaitSec, cfg.videoWaitSec, 0, 60);
+  cfg.debug = toBool(map.debug ?? map.QQREADER_DEBUG, cfg.debug);
+  cfg.signEnable = toBool(map.signEnable ?? map.sign ?? map.QQREADER_SIGN_ENABLE, cfg.signEnable);
+  cfg.signAdEnable = toBool(map.signAdEnable ?? map.signAd ?? map.QQREADER_SIGN_AD_ENABLE, cfg.signAdEnable);
+  cfg.threeVideoEnable = toBool(map.threeVideoEnable ?? map.threeVideo ?? map.QQREADER_THREE_VIDEO_ENABLE, cfg.threeVideoEnable);
+  cfg.multiVideoEnable = toBool(map.multiVideoEnable ?? map.multiVideo ?? map.QQREADER_MULTI_VIDEO_ENABLE, cfg.multiVideoEnable);
+  cfg.multiVideoMax = toInt(map.multiVideoMax ?? map.QQREADER_MULTI_VIDEO_MAX, cfg.multiVideoMax, 1, 12);
+  cfg.alchemyEnable = toBool(map.alchemyEnable ?? map.alchemy ?? map.QQREADER_ALCHEMY_ENABLE, cfg.alchemyEnable);
+  cfg.alchemyMax = toInt(map.alchemyMax ?? map.QQREADER_ALCHEMY_MAX, cfg.alchemyMax, 1, 10);
+  cfg.alchemyExchangeLevel = toInt(
+    map.alchemyExchangeLevel ?? map.exchangeLevel ?? map.QQREADER_ALCHEMY_EXCHANGE_LEVEL,
+    cfg.alchemyExchangeLevel,
+    0,
+    3
+  );
+  cfg.videoWaitSec = toInt(map.videoWaitSec ?? map.QQREADER_VIDEO_WAIT_SEC, cfg.videoWaitSec, 0, 60);
   if (map.eventv3Base) cfg.eventv3Base = String(map.eventv3Base).replace(/\/+$/, "");
   if (map.ih5Base) cfg.ih5Base = String(map.ih5Base).replace(/\/+$/, "");
 
@@ -456,42 +483,52 @@ function createClient(env, account, config) {
   const ua = account.userAgent || DEFAULT_UA;
   const cookie = account.cookie;
 
-  async function requestJson({ method = "GET", url, origin, referer, body }) {
+  async function requestJson({ method = "GET", url, origin, referer, secFetchSite, body }) {
     const headers = {
       Accept: "application/json, text/plain, */*",
       "Accept-Language": "zh-CN,zh-Hans;q=0.9",
+      "Sec-Fetch-Mode": "cors",
+      "Sec-Fetch-Dest": "empty",
       "User-Agent": ua,
       Cookie: cookie,
     };
+    if (secFetchSite) headers["Sec-Fetch-Site"] = secFetchSite;
     if (origin) headers.Origin = origin;
     if (referer) headers.Referer = referer;
 
     env.debug(`--> ${method} ${url}`);
     const resp = await env.httpRequest({ method, url, headers, body });
-    env.debug(`<-- [${resp.status}] ${url} :: ${String(resp.body).slice(0, 300)}`);
+    env.debug(`<-- [${resp.status}] ${url} :: ${String(resp.body).slice(0, 400)}`);
 
     if (!resp.body) {
       return { code: -999, msg: `空响应 (HTTP ${resp.status})` };
     }
     try {
-      return JSON.parse(resp.body);
+      const parsed = JSON.parse(resp.body);
+      if (parsed && typeof parsed === "object" && parsed._httpStatus === undefined) {
+        parsed._httpStatus = resp.status;
+      }
+      return parsed;
     } catch (_) {
-      return { code: -998, msg: `JSON 解析失败 (HTTP ${resp.status})` };
+      return { code: -998, msg: `JSON 解析失败 (HTTP ${resp.status})`, _raw: String(resp.body).slice(0, 120) };
     }
   }
 
   const welfareHeaders = {
     origin: "https://ih5.reader.qq.com",
     referer: "https://ih5.reader.qq.com/",
+    secFetchSite: "same-site",
   };
 
   const ih5Headers = {
     referer: "https://ih5.reader.qq.com/h5/taskCenter",
+    secFetchSite: "same-origin",
   };
 
   const alchemyHeaders = {
     origin: "https://iyuedu.reader.qq.com",
     referer: "https://iyuedu.reader.qq.com/",
+    secFetchSite: "same-site",
   };
 
   return {
@@ -675,6 +712,9 @@ async function runThreeVideoTask(env, client, initData, config) {
 
     // 1) 上报开始观看 mark=0
     const startRes = await client.scanThreeVideo(0, currentRound);
+    env.log(
+      `[看3视频] mark=0(round=${currentRound}) -> code=${startRes && startRes.code}, msg=${(startRes && startRes.msg) || ""}`
+    );
     if (isRiskCheckResponse(startRes)) {
       stopReason = "触发滑块风控验证(-9001)，请在 App 内手动验证一次";
       break;
@@ -689,6 +729,9 @@ async function runThreeVideoTask(env, client, initData, config) {
 
     // 3) 上报观看完成 mark=1
     const endRes = await client.scanThreeVideo(1, currentRound);
+    env.log(
+      `[看3视频] mark=1(round=${currentRound}) -> code=${endRes && endRes.code}, msg=${(endRes && endRes.msg) || ""}`
+    );
     if (isRiskCheckResponse(endRes)) {
       stopReason = "触发滑块风控验证(-9001)，请在 App 内手动验证一次";
       break;
@@ -735,6 +778,9 @@ async function runMultiVideoTask(env, client, initData, config) {
 
     // 1) 上报开始观看
     const scanRes = await client.scanMultiVideo();
+    env.log(
+      `[小视频 ${i + 1}/${runLimit}] scan -> code=${scanRes && scanRes.code}, msg=${(scanRes && scanRes.msg) || ""}`
+    );
     if (isRiskCheckResponse(scanRes)) {
       stopReason = "触发滑块风控验证(-9001)，请在 App 内手动验证一次";
       break;
@@ -749,6 +795,9 @@ async function runMultiVideoTask(env, client, initData, config) {
 
     // 3) 领取该档位礼物
     const giftRes = await client.getMultiVideoGift(gift.giftId);
+    env.log(
+      `[小视频 ${i + 1}/${runLimit}] getGift(${gift.giftId}/${gift.giftName}) -> code=${giftRes && giftRes.code}, msg=${(giftRes && giftRes.msg) || ""}`
+    );
     if (isRiskCheckResponse(giftRes)) {
       stopReason = `领取「${gift.giftName}」时触发滑块风控验证(-9001)，请在 App 内手动验证一次`;
       break;
@@ -792,6 +841,7 @@ async function runAlchemyTask(env, client, config) {
   for (let i = 0; i < runLimit; i++) {
     // 1) 上报开始观看
     const repRes = await client.alchemyVideoReport();
+    env.log(`[静心丹 ${i + 1}/${runLimit}] videoReport -> code=${repRes && repRes.code}, msg=${(repRes && repRes.msg) || ""}`);
     if (isRiskCheckResponse(repRes)) {
       stopReason = "触发滑块风控验证(-9001)";
       break;
@@ -806,6 +856,7 @@ async function runAlchemyTask(env, client, config) {
 
     // 3) 完成观看领取 1 枚静心丹
     const finRes = await client.alchemyVideoFinish();
+    env.log(`[静心丹 ${i + 1}/${runLimit}] videoFinish -> code=${finRes && finRes.code}, msg=${(finRes && finRes.msg) || ""}`);
     if (isRiskCheckResponse(finRes)) {
       stopReason = "触发滑块风控验证(-9001)";
       break;
@@ -955,6 +1006,7 @@ async function main() {
       return;
     }
 
+    env.log(`原始参数($argument): ${typeof rawArg === "string" ? rawArg : JSON.stringify(rawArg)}`);
     env.log(`开始执行任务，共 ${accounts.length} 个账号，配置:`, JSON.stringify({
       signEnable: config.signEnable,
       signAdEnable: config.signAdEnable,

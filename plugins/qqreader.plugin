@@ -1,5 +1,5 @@
 #!name = QQ阅读自动任务
-#!desc = v0.1.0 · 多账号自动执行每日签到、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。首次使用请开启抓取重写后进入 App「福利/任务中心」自动获取 Cookie。
+#!desc = v0.1.1 · 多账号自动执行每日签到、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。首次使用请开启抓取重写后进入 App「福利/任务中心」自动获取 Cookie。
 #!author = 落痕
 #!homepage = https://github.com/CodeApe-Xiaoyin/loon-plugins
 #!icon = https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/icons/qqreader.jpg
@@ -24,9 +24,9 @@ QQREADER_ALCHEMY_EXCHANGE_LEVEL = select,"0","1","2","3",tag=静心丹自动兑�
 QQREADER_VIDEO_WAIT_SEC = input,18,tag=单视频模拟等待秒数,desc=视频开始与领奖间隔秒数，建议 15~30 秒
 
 [Script]
-http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.0, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument="debug={QQREADER_DEBUG}"
+http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.1, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument="debug={QQREADER_DEBUG}"
 
-cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.0, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument="debug={QQREADER_DEBUG}&signEnable={QQREADER_SIGN_ENABLE}&signAdEnable={QQREADER_SIGN_AD_ENABLE}&threeVideoEnable={QQREADER_THREE_VIDEO_ENABLE}&multiVideoEnable={QQREADER_MULTI_VIDEO_ENABLE}&multiVideoMax={QQREADER_MULTI_VIDEO_MAX}&alchemyEnable={QQREADER_ALCHEMY_ENABLE}&alchemyMax={QQREADER_ALCHEMY_MAX}&alchemyExchangeLevel={QQREADER_ALCHEMY_EXCHANGE_LEVEL}&videoWaitSec={QQREADER_VIDEO_WAIT_SEC}"
+cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.1, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument="debug={QQREADER_DEBUG}&signEnable={QQREADER_SIGN_ENABLE}&signAdEnable={QQREADER_SIGN_AD_ENABLE}&threeVideoEnable={QQREADER_THREE_VIDEO_ENABLE}&multiVideoEnable={QQREADER_MULTI_VIDEO_ENABLE}&multiVideoMax={QQREADER_MULTI_VIDEO_MAX}&alchemyEnable={QQREADER_ALCHEMY_ENABLE}&alchemyMax={QQREADER_ALCHEMY_MAX}&alchemyExchangeLevel={QQREADER_ALCHEMY_EXCHANGE_LEVEL}&videoWaitSec={QQREADER_VIDEO_WAIT_SEC}"
 
 [MitM]
 hostname = eventv3.reader.qq.com
