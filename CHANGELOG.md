@@ -1,5 +1,23 @@
 # 插件更新记录
 
+## 2026-12-13 · QQ阅读自动任务 · v0.1.0
+
+### 针对的问题
+
+新增 QQ 阅读自动化任务插件，覆盖日常福利中心的每日签到、限时看 3 次视频领赠币、看小视频领好礼以及静心丹炼丹免闪屏广告任务。
+
+### 本次改动
+
+- 新增插件配置 `plugins/qqreader.plugin`、脚本 `scripts/qqreader.js`、图标 `icons/qqreader.jpg` 与使用说明 `docs/qqreader.md`。
+- 通过 `http-request` 匹配 `eventv3.reader.qq.com/activity/(new_welfare|webapp/pkg26059957)/init` 截取 WebView `Cookie` 与 `User-Agent`，按 `ywguid` 支持多账号持久化。
+- 实现每日签到（`new_welfare/sign` 及可选弹窗视频加赠 `new_welfare/sign/ad_reward`）、限时看 3 视频（`comAds/scanThreeVideo`）、看小视频领好礼（`comAds/scan` + `comAds/getGift`）及静心丹炼丹免闪屏广告（`pkg26059957/init`、`videoReport`、`videoFinish` 与可选 `exchange` 自动兑换）。
+- 针对视频任务可能触发的腾讯滑块风控（`code: -9001` / `checkRisk`），检测到后立即安全中止当前任务并推送通知提醒手动验证，避免高频重试。
+- 在根目录 `README.md` 插件目录中同步新增条目。
+
+### 验证结果
+
+Node.js 本地模拟服务端到端测试通过，覆盖 Loon 参数解析、多账号 Cookie 抓取与去重、签到+3视频+小视频好礼+静心丹炼丹及自动兑换完整链路、`-9001` 滑块风控安全中止和 Cookie 失效提示。Loon 实机复测待完成。
+
 ## 2026-12-06 · Yang移动咪咕-重定向 · v0.1.3
 
 ### 针对的问题
