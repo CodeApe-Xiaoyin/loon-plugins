@@ -1,15 +1,17 @@
 #!name=QQ阅读自动任务
-#!desc=v0.1.3 · 多账号自动执行每日签到、签到视频加赠、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。已针对静心丹每10分钟限3次限频优化分时段默认配置。
+#!desc=v0.2.0 · 多账号自动执行每日签到、签到视频加赠、限时看3视频领赠币、看小视频领好礼及静心丹炼丹免闪屏广告任务。支持可选 Cookie Webhook 自动同步至自建 qqread 服务。
 #!author=落痕
 #!homepage=https://github.com/CodeApe-Xiaoyin/loon-plugins
 #!icon=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/icons/qqreader.jpg
 #!loon_version=3.5.1(998)
-#!date=2026-12-13
+#!date=2026-12-14
 #!tag=QQ阅读,签到,自动化
-#!arguments-desc=- 是否开启抓取重写: 开启后打开 QQ 阅读「福利/任务中心」自动保存 Cookie，获取成功后可关闭。\n\n- CRONEXP: 默认每天 8/9/10/11 点 15 分分 4 次执行，规避静心丹连续炼化 3 次触发的 10 分钟限频并降低视频风控。\n\n- TIMEOUT: 脚本超时时间（秒），默认 360 秒。\n\n- 单视频模拟等待秒数: 单个视频开始与领奖上报之间的间隔，默认 30 秒，过短易触发 -9001 风控。\n\n- 滑块验证说明: 若视频任务触发 -9001 腾讯滑块风控，脚本会立即安全中止对应任务并推送通知，请在 App 内手动验证一次。
+#!arguments-desc=- 是否开启抓取重写: 开启后打开 QQ 阅读「福利/任务中心」自动保存 Cookie，获取成功后可关闭。\n\n- Cookie同步Webhook地址/Token: 可选，填写自建 qqread 服务的 /api/cookie 地址与 WEBHOOK_TOKEN，抓到新 Cookie 后自动同步，免手动复制。\n\n- CRONEXP: 默认每天 8/9/10/11 点 15 分分 4 次执行，规避静心丹连续炼化 3 次触发的 10 分钟限频并降低视频风控。\n\n- 单视频模拟等待秒数: 默认 30 秒，过短易触发 -9001 滑块风控。
 
 [Argument]
 CAPTURE_ENABLE=switch,"true","false",tag=是否开启抓取重写,desc=开启后打开 QQ 阅读「福利中心」自动保存 Cookie
+QQREADER_WEBHOOK_URL=input,"",tag=Cookie同步Webhook地址,desc=可选，填写 qqread 服务 http(s)://地址:8787/api/cookie，抓到新Cookie时自动推送
+QQREADER_WEBHOOK_TOKEN=input,"",tag=Cookie同步Token,desc=可选，对应 qqread 服务端的 WEBHOOK_TOKEN
 CRONEXP=input,"15 8,9,10,11 * * *",tag=定时表达式 (CRONEXP),desc=默认分4个时段执行，规避静心丹10分钟限频并分批完成每日上限
 TIMEOUT=input,360,tag=脚本超时时间 (秒),desc=多视频任务耗时较长，建议 300~600 秒
 QQREADER_DEBUG=switch,"false","true",tag=是否开启调试模式,desc=输出详细接口请求与响应日志
@@ -24,9 +26,9 @@ QQREADER_ALCHEMY_EXCHANGE_LEVEL=select,"0","1","2","3",tag=静心丹自动兑换
 QQREADER_VIDEO_WAIT_SEC=input,30,tag=单视频模拟等待秒数,desc=视频开始与领奖间隔秒数，建议 30~35 秒以降低风控
 
 [Script]
-http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.3, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument=[{QQREADER_DEBUG}]
+http-request ^https?:\/\/eventv3\.reader\.qq\.com\/activity\/(new_welfare|webapp\/pkg26059957)\/init script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.2.0, requires-body=0, tag=QQ阅读获取Cookie, enable={CAPTURE_ENABLE}, argument=[{QQREADER_DEBUG},{QQREADER_WEBHOOK_URL},{QQREADER_WEBHOOK_TOKEN}]
 
-cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.1.3, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument=[{QQREADER_DEBUG},{QQREADER_SIGN_ENABLE},{QQREADER_SIGN_AD_ENABLE},{QQREADER_THREE_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_MAX},{QQREADER_ALCHEMY_ENABLE},{QQREADER_ALCHEMY_MAX},{QQREADER_ALCHEMY_EXCHANGE_LEVEL},{QQREADER_VIDEO_WAIT_SEC}]
+cron {CRONEXP} script-path=https://raw.githubusercontent.com/CodeApe-Xiaoyin/loon-plugins/main/scripts/qqreader.js?v=0.2.0, timeout={TIMEOUT}, tag=QQ阅读自动任务, argument=[{QQREADER_DEBUG},{QQREADER_SIGN_ENABLE},{QQREADER_SIGN_AD_ENABLE},{QQREADER_THREE_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_ENABLE},{QQREADER_MULTI_VIDEO_MAX},{QQREADER_ALCHEMY_ENABLE},{QQREADER_ALCHEMY_MAX},{QQREADER_ALCHEMY_EXCHANGE_LEVEL},{QQREADER_VIDEO_WAIT_SEC}]
 
 [MitM]
 hostname = eventv3.reader.qq.com

@@ -37,6 +37,8 @@ const DEFAULT_CONFIG = {
   alchemyMax: 3,
   alchemyExchangeLevel: 0, // 0=不兑换, 1=2丹换1天, 2=5丹换3天, 3=10丹换7天
   videoWaitSec: 30,
+  webhookUrl: "",
+  webhookToken: "",
   // 允许在本地测试时覆盖 API 基地址
   eventv3Base: "https://eventv3.reader.qq.com",
   ih5Base: "https://ih5.reader.qq.com",
@@ -249,18 +251,22 @@ function parseArguments(rawArg) {
         .slice(1, -1)
         .split(",")
         .map((s) => s.trim().replace(/^["']|["']$/g, ""));
-      const positionalKeys = [
-        "debug",
-        "signEnable",
-        "signAdEnable",
-        "threeVideoEnable",
-        "multiVideoEnable",
-        "multiVideoMax",
-        "alchemyEnable",
-        "alchemyMax",
-        "alchemyExchangeLevel",
-        "videoWaitSec",
-      ];
+      // 兼容 http-request 简短位置参数: [debug, webhookUrl, webhookToken]
+      const positionalKeys =
+        items.length <= 3
+          ? ["debug", "webhookUrl", "webhookToken"]
+          : [
+              "debug",
+              "signEnable",
+              "signAdEnable",
+              "threeVideoEnable",
+              "multiVideoEnable",
+              "multiVideoMax",
+              "alchemyEnable",
+              "alchemyMax",
+              "alchemyExchangeLevel",
+              "videoWaitSec",
+            ];
       items.forEach((val, idx) => {
         if (positionalKeys[idx] && val !== "") {
           map[positionalKeys[idx]] = val;
@@ -296,6 +302,8 @@ function parseArguments(rawArg) {
       QQREADER_ALCHEMY_MAX: "alchemyMax",
       QQREADER_ALCHEMY_EXCHANGE_LEVEL: "alchemyExchangeLevel",
       QQREADER_VIDEO_WAIT_SEC: "videoWaitSec",
+      QQREADER_WEBHOOK_URL: "webhookUrl",
+      QQREADER_WEBHOOK_TOKEN: "webhookToken",
       QQREADER_EVENTV3_BASE: "eventv3Base",
       QQREADER_IH5_BASE: "ih5Base",
     };
@@ -321,6 +329,14 @@ function parseArguments(rawArg) {
     3
   );
   cfg.videoWaitSec = toInt(map.videoWaitSec ?? map.QQREADER_VIDEO_WAIT_SEC, cfg.videoWaitSec, 0, 60);
+  const rawWhUrl = map.webhookUrl ?? map.QQREADER_WEBHOOK_URL;
+  if (rawWhUrl !== undefined && rawWhUrl !== null) {
+    cfg.webhookUrl = String(rawWhUrl).trim();
+  }
+  const rawWhToken = map.webhookToken ?? map.QQREADER_WEBHOOK_TOKEN;
+  if (rawWhToken !== undefined && rawWhToken !== null) {
+    cfg.webhookToken = String(rawWhToken).trim();
+  }
   if (map.eventv3Base) cfg.eventv3Base = String(map.eventv3Base).replace(/\/+$/, "");
   if (map.ih5Base) cfg.ih5Base = String(map.ih5Base).replace(/\/+$/, "");
 
@@ -407,7 +423,43 @@ function saveAccounts(env, accounts) {
   return env.setData(STORE_KEY, JSON.stringify(accounts));
 }
 
-function handleCookieCapture(env, request) {
+async function syncCookieToWebhook(env, account, config) {
+  if (!config || !config.webhookUrl || !/^https?:\/\//i.test(config.webhookUrl)) {
+    return null;
+  }
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+  };
+  if (config.webhookToken) {
+    headers.Authorization = `Bearer ${config.webhookToken}`;
+  }
+  try {
+    const resp = await env.httpRequest({
+      method: "POST",
+      url: config.webhookUrl,
+      headers,
+      body: JSON.stringify({
+        ywguid: account.ywguid,
+        cookie: account.cookie,
+        userAgent: account.userAgent,
+        source: "loon",
+        updatedAt: account.updatedAt,
+      }),
+      timeout: 5000,
+    });
+    if (resp.status >= 200 && resp.status < 300) {
+      env.log(`Webhook 同步成功 (HTTP ${resp.status}): ${config.webhookUrl}`);
+      return { ok: true, msg: "已同步至远程 qqread 服务" };
+    }
+    env.log(`Webhook 同步失败 (HTTP ${resp.status}): ${String(resp.body).slice(0, 120)}`);
+    return { ok: false, msg: `远程同步失败(HTTP ${resp.status})` };
+  } catch (err) {
+    env.log("Webhook 同步异常:", err.message);
+    return { ok: false, msg: `远程同步异常(${err.message})` };
+  }
+}
+
+async function handleCookieCapture(env, request, config = {}) {
   try {
     const headers = (request && request.headers) || {};
     const cookie = getHeaderCI(headers, "cookie");
@@ -434,15 +486,17 @@ function handleCookieCapture(env, request) {
 
     let shouldNotify = false;
     let actionLabel = "新增";
+    let savedAccount;
 
     if (idx === -1) {
-      accounts.push({
+      savedAccount = {
         ywguid: String(ywguid),
         cookie,
         userAgent,
         updatedAt: now,
         lastNotifyAt: now,
-      });
+      };
+      accounts.push(savedAccount);
       shouldNotify = true;
     } else {
       const prev = accounts[idx];
@@ -450,13 +504,14 @@ function handleCookieCapture(env, request) {
       const authChanged = prevCk.ywkey !== ywkey || prevCk.ywtoken !== ywtoken;
       const cooldownPassed = now - (prev.lastNotifyAt || 0) > CAPTURE_NOTIFY_COOLDOWN_MS;
 
-      accounts[idx] = {
+      savedAccount = {
         ...prev,
         cookie,
         userAgent,
         updatedAt: now,
         lastNotifyAt: authChanged || cooldownPassed ? now : prev.lastNotifyAt || 0,
       };
+      accounts[idx] = savedAccount;
       actionLabel = "更新";
       shouldNotify = authChanged || cooldownPassed;
     }
@@ -464,11 +519,17 @@ function handleCookieCapture(env, request) {
     saveAccounts(env, accounts);
     env.log(`${actionLabel}账号 Cookie 成功: ywguid=${maskUid(ywguid)} (共 ${accounts.length} 个账号)`);
 
+    let syncResult = null;
+    if (shouldNotify && config && config.webhookUrl) {
+      syncResult = await syncCookieToWebhook(env, savedAccount, config);
+    }
+
     if (shouldNotify) {
+      const syncText = syncResult ? `；${syncResult.msg}` : "";
       env.notify(
         `${SCRIPT_NAME} - Cookie ${actionLabel}成功`,
         `账号 ${maskUid(ywguid)} (共 ${accounts.length} 个账号)`,
-        "已保存 WebView 鉴权凭证，可关闭抓取开关以避免重复触发。"
+        `已保存 WebView 鉴权凭证${syncText}。`
       );
     }
   } catch (err) {
@@ -987,10 +1048,13 @@ async function main() {
   const config = parseArguments(rawArg);
   env.debugEnabled = config.debug;
 
-  // 1) HTTP 请求重写模式：抓取 Cookie
+  // 1) HTTP 请求重写模式：抓取 Cookie（支持可选 Webhook 自动同步）
   if (typeof $request !== "undefined") {
-    handleCookieCapture(env, $request);
-    env.done({});
+    try {
+      await handleCookieCapture(env, $request, config);
+    } finally {
+      env.done({});
+    }
     return;
   }
 

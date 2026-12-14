@@ -1,5 +1,21 @@
 # 插件更新记录
 
+## 2026-12-14 · QQ阅读自动任务 · v0.2.0
+
+### 针对的问题
+
+搭配独立 Python/Docker 项目 `qqread` 使用时，Cookie 过期后需要手动复制 cURL/Cookie 更新环境变量，体验不够自动化。
+
+### 本次改动
+
+- 在 `plugins/qqreader.plugin` 新增可选参数 `QQREADER_WEBHOOK_URL` 与 `QQREADER_WEBHOOK_TOKEN`，并传给 Cookie 抓取脚本。
+- 在 `scripts/qqreader.js` 的 Cookie 抓取流程中新增异步 Webhook 推送（5 秒超时、Bearer Token 鉴权、仅在新增或登录态变化/冷却期过后触发），在本地保存凭证的同时自动同步至远程 `qqread` 服务，并在通知中提示同步结果。
+- 同步更新 `docs/qqreader.md`、`README.md` 及版本号 `v0.2.0`（`#!date=2026-12-14`）。
+
+### 验证结果
+
+Node.js 本地模拟测试通过（含 Loon 抓取脚本异步 Webhook 推送至 `qqread` 服务端端到端联调）；Loon 实机 Webhook 同步待实机复测。
+
 ## 2026-12-13 · QQ阅读自动任务 · v0.1.3
 
 ### 针对的问题
